@@ -1,0 +1,1082 @@
+<!DOCTYPE html>
+<html lang="id" class="scroll-smooth">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Harta Karun Tersembunyi di Sungai Musi</title>
+    
+    <!-- Google Fonts: Montserrat (Wajib Body Copy) & Lora (Editorial Accent for Pull-Quotes) -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Lora:ital,wght@0,500;0,600;1,400;1,500&family=Montserrat:ital,wght@0,300;0,400;0,500;0,600;0,700;0,800;1,400&display=swap" rel="stylesheet">
+    
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    
+    <!-- Leaflet CSS & JS for Open-Source Satellite Map Scrollytelling (No API Key Required) -->
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin=""/>
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
+
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Montserrat', 'sans-serif'],
+                        serif: ['Lora', 'serif'],
+                    },
+                    colors: {
+                        musi: {
+                            dark: '#0b1116',
+                            deep: '#111a22',
+                            slate: '#1e2b37',
+                            amber: '#d99b43',
+                            gold: '#eab363',
+                            mud: '#8c6d46',
+                            paper: '#f7f5f0',
+                            ink: '#1c1f24',
+                            muted: '#57606a'
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+
+    <style>
+        /* Custom Base Styles */
+        body {
+            font-family: 'Montserrat', sans-serif;
+            background-color: #f7f5f0;
+            color: #1c1f24;
+            font-size: 17px;
+            line-height: 1.75;
+            overflow-x: hidden;
+        }
+
+        /* Editorial Reading Column (65-75ch) */
+        .editorial-col {
+            max-width: 68ch;
+            margin-left: auto;
+            margin-right: auto;
+        }
+
+        /* Drop Cap for Opening Paragraph */
+        .drop-cap::first-letter {
+            font-family: 'Lora', serif;
+            float: left;
+            font-size: 3.8rem;
+            line-height: 0.85;
+            padding-right: 0.65rem;
+            padding-top: 0.2rem;
+            font-weight: 600;
+            color: #0b1116;
+        }
+
+        /* Reading Progress Bar */
+        #progress-bar {
+            position: fixed;
+            top: 0;
+            left: 0;
+            height: 3px;
+            background: linear-gradient(90deg, #d99b43, #eab363);
+            width: 0%;
+            z-index: 9999;
+            transition: width 0.1s ease-out;
+        }
+
+        /* Scrollytelling Map Layout */
+        .scrolly-wrapper {
+            position: relative;
+        }
+
+        .map-sticky-container {
+            position: sticky;
+            top: 0;
+            height: 100vh;
+            width: 100%;
+            z-index: 1;
+        }
+
+        #musi-map {
+            width: 100%;
+            height: 100%;
+            background-color: #0b1116;
+        }
+
+        .scrolly-steps {
+            position: relative;
+            z-index: 10;
+            pointer-events: none;
+        }
+
+        .scrolly-step {
+            min-height: 85vh;
+            display: flex;
+            align-items: center;
+            padding: 2rem 1rem;
+        }
+
+        .step-card {
+            pointer-events: auto;
+            background: rgba(11, 17, 22, 0.88);
+            backdrop-filter: blur(12px);
+            -webkit-backdrop-filter: blur(12px);
+            border: 1px solid rgba(217, 155, 67, 0.35);
+            color: #f7f5f0;
+            transition: transform 0.35s ease, border-color 0.35s ease, opacity 0.35s ease;
+            opacity: 0.45;
+        }
+
+        .scrolly-step.is-active .step-card {
+            opacity: 1;
+            border-color: rgba(234, 179, 99, 0.85);
+            transform: translateY(-4px);
+        }
+
+        /* Interactive Bar Chart Transitions */
+        .bar-fill {
+            transition: width 0.8s cubic-bezier(0.22, 1, 0.36, 1), background-color 0.3s ease;
+        }
+
+        .bar-row:hover .bar-fill {
+            filter: brightness(1.12);
+        }
+
+        /* Underwater Signal Pulse Animation */
+        @keyframes sonarPulse {
+            0% { transform: scale(0.95); opacity: 0.9; }
+            70% { transform: scale(1.65); opacity: 0; }
+            100% { transform: scale(1.65); opacity: 0; }
+        }
+        .sonar-ring {
+            animation: sonarPulse 2s cubic-bezier(0.215, 0.61, 0.355, 1) infinite;
+        }
+
+        /* Custom Leaflet Marker */
+        .custom-pin {
+            background: #d99b43;
+            border: 3px solid #f7f5f0;
+            border-radius: 50%;
+            box-shadow: 0 0 18px rgba(217, 155, 67, 0.85);
+            transition: transform 0.3s ease;
+        }
+        .custom-pin:hover {
+            transform: scale(1.25);
+        }
+        .leaflet-popup-content-wrapper {
+            background: #0b1116;
+            color: #f7f5f0;
+            border: 1px solid #d99b43;
+            border-radius: 8px;
+            font-family: 'Montserrat', sans-serif;
+        }
+        .leaflet-popup-tip {
+            background: #0b1116;
+        }
+
+        /* Hose Vibration Animation for Signal Demo */
+        @keyframes tugHose {
+            0%, 100% { transform: translateY(0); }
+            50% { transform: translateY(-10px); }
+        }
+        .tug-active {
+            animation: tugHose 0.35s ease-in-out;
+        }
+
+        /* Smooth Reveal on Scroll */
+        .reveal-item {
+            opacity: 0;
+            transform: translateY(20px);
+            transition: opacity 0.7s ease-out, transform 0.7s ease-out;
+        }
+        .reveal-item.visible {
+            opacity: 1;
+            transform: translateY(0);
+        }
+
+        /* Media Figure & Lightbox Styling */
+        .editorial-figure {
+            margin: 2.5rem 0;
+        }
+        .editorial-media-frame {
+            border-radius: 0.875rem;
+            overflow: hidden;
+            border: 1px solid rgba(28, 31, 36, 0.12);
+            box-shadow: 0 12px 30px -10px rgba(11, 17, 22, 0.18);
+            background-color: #0b1116;
+        }
+        .editorial-media-frame img {
+            transition: transform 0.5s ease;
+            cursor: zoom-in;
+        }
+        .editorial-media-frame img:hover {
+            transform: scale(1.02);
+        }
+        #lightbox-modal {
+            backdrop-filter: blur(8px);
+            -webkit-backdrop-filter: blur(8px);
+        }
+    </style>
+</head>
+<body class="antialiased selection:bg-musi-amber selection:text-musi-dark">
+
+    <!-- Progress Bar -->
+    <div id="progress-bar"></div>
+
+    <!-- HERO COVER: Responsive Mobile & Desktop Layout matching detikSumbagsel Reference -->
+    <header class="relative min-h-screen flex flex-col items-center justify-center bg-musi-dark text-musi-paper overflow-hidden px-5 sm:px-8 py-16 sm:py-20">
+        <!-- Background Image Layer (replace src with actual cover photo if available) -->
+        <div class="absolute inset-0 z-0">
+            <img src="WhatsApp Image 2026-12-15 at 15.19.01 (2).jpeg" alt="Latar belakang liputan Sungai Musi" class="w-full h-full object-cover object-center opacity-40" onerror="this.style.display='none'">
+            <div class="absolute inset-0 bg-gradient-to-b from-[#0b1116]/75 via-[#0b1116]/65 to-[#0b1116]/95"></div>
+        </div>
+
+        <!-- Subtle Concentric Ripples near bottom -->
+        <div class="pointer-events-none absolute -bottom-24 left-1/2 -translate-x-1/2 w-[560px] sm:w-[900px] h-[220px] sm:h-[320px] rounded-[100%] border border-white/10 z-0"></div>
+        <div class="pointer-events-none absolute -bottom-32 left-1/2 -translate-x-1/2 w-[720px] sm:w-[1160px] h-[260px] sm:h-[380px] rounded-[100%] border border-white/5 z-0"></div>
+
+        <!-- Centered Hero Content -->
+        <div class="relative z-10 max-w-3xl w-full mx-auto flex flex-col items-center text-center">
+            <!-- Brand Wordmark -->
+            <div class="font-sans font-extrabold text-2xl sm:text-3xl tracking-tight text-white mb-6 sm:mb-8">
+                detikSumbagsel
+            </div>
+
+            <!-- Main Headline -->
+            <h1 class="font-sans font-extrabold text-4xl sm:text-6xl lg:text-[4.25rem] tracking-tight leading-[1.08] text-white mb-7 sm:mb-9">
+                Harta Karun Tersembunyi di Sungai Musi
+            </h1>
+
+            <!-- Lead Summary Card -->
+            <div class="w-full max-w-2xl bg-[#101a22]/85 backdrop-blur-md border border-white/15 rounded-2xl sm:rounded-3xl px-5 sm:px-8 py-5 sm:py-6 shadow-2xl mb-8 sm:mb-10">
+                <p class="text-sm sm:text-base md:text-lg text-gray-100 leading-relaxed font-normal">
+                    Dari perahu kayu hitam pekat yang diduga berusia ratusan tahun hingga penyelam yang meraba dasar sungai pada kedalaman 20–35 meter, catatan 1–12 Desember 2026 memperlihatkan bagaimana temuan warga menguji narasi sejarah Palembang dan <em class="font-semibold text-white">kesanggupan negara</em> merawatnya.
+                </p>
+            </div>
+
+            <!-- Liputan Khusus & Credit Pill -->
+            <div class="text-xs sm:text-sm font-bold tracking-[0.22em] text-musi-gold uppercase mb-3">
+                LIPUTAN KHUSUS
+            </div>
+            <div class="inline-flex items-center justify-center px-6 py-2 rounded-full bg-white/15 border border-white/20 text-sm sm:text-base font-medium text-white backdrop-blur-sm mb-10 sm:mb-12">
+                Tim detikSumbagsel
+            </div>
+
+            <!-- Scroll Indicator -->
+            <a href="#pembuka" class="group flex flex-col items-center gap-2 text-white/90 hover:text-musi-gold transition-colors mb-8 sm:mb-10">
+                <svg class="w-6 h-6 animate-bounce" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7"/>
+                </svg>
+                <span class="text-[11px] sm:text-xs font-bold tracking-[0.24em] uppercase">GULIR UNTUK MEMBACA</span>
+            </a>
+
+            <!-- Photo & Map Credit Box -->
+            <div class="w-full max-w-2xl bg-[#0d151c]/80 border border-white/10 rounded-xl px-4 sm:px-5 py-3 text-left sm:text-center">
+                <p class="text-[11px] sm:text-xs text-gray-300 leading-relaxed">
+                    Foto: pencari harta karun di Sungai Musi (Rio Rhoma Dhoni/detikSumbagsel). Visualisasi dan peta dalam laporan ini bersifat skematis.
+                </p>
+            </div>
+        </div>
+    </header>
+
+    <!-- MAIN EDITORIAL NARRATIVE: OPENING -->
+    <main id="pembuka" class="bg-musi-paper">
+        <article class="px-6 sm:px-10 py-20 sm:py-28">
+            <div class="editorial-col space-y-6 text-musi-ink">
+                <p class="drop-cap">
+                    <strong>Palembang</strong> — Sebuah perahu kuno berwarna hitam pekat yang diperkirakan berusia ratusan tahun ditemukan di dasar perairan Sungai Musi, sekitar kawasan Pulau Kemaro, Palembang, Sumatera Selatan.
+                </p>
+                <p>
+                    Penemuan artefak kayu tunggal sepanjang delapan hingga sembilan meter ini membuka kembali diskursus sejarah mengenai moda transportasi air masyarakat lokal pada era Kesultanan Palembang hingga pentingnya pengujian ilmiah atas narasi Dinasti Ming.
+                </p>
+                <p>
+                    Penemuan artefak bersejarah ini bermula pada Selasa (1/12/2026) sore, ketika seorang penyelam lokal yang sedang mencari benda-benda antik melihat struktur mencurigakan di dasar sungai yang mendangkal akibat air surut. Penyelam bersama rekan-rekannya kemudian melakukan penyelaman lanjutan dan menemukan badan perahu terbenam di antara endapan pasir.
+                </p>
+
+                <!-- Foto Dokumentasi 1: Pantauan Lokasi Tebing & Aliran Sungai -->
+                <figure class="editorial-figure">
+                    <div class="editorial-media-frame">
+                        <img src="WhatsApp Image 2026-12-15 at 15.19.01 (2).jpeg" alt="Pantauan arus sungai dan tebing berlapis di lokasi penemuan" class="w-full h-auto object-cover" onclick="openLightbox(this.src, this.alt)">
+                    </div>
+                    <figcaption class="mt-3 text-sm text-musi-muted leading-relaxed">
+                        Kondisi arus sungai dan tepian berbatu saat warga meninjau kawasan tebing yang memperlihatkan struktur batuan unik di sepanjang aliran sungai.
+                    </figcaption>
+                </figure>
+
+                <!-- Pull Quote -->
+                <blockquote class="my-12 pl-6 sm:pl-8 border-l-4 border-musi-amber py-2">
+                    <p class="font-serif italic text-xl sm:text-2xl text-musi-dark leading-relaxed">
+                        "Awalnya terlihat ada benda mencurigakan di dasar sungai. Setelah dilakukan penyelaman, ternyata ditemukan sebuah perahu kuno berwarna hitam pekat."
+                    </p>
+                    <footer class="mt-3 text-sm font-sans text-musi-muted font-medium">
+                        — Ana, anggota keluarga penemu, Kamis (3/12/2026)
+                    </footer>
+                </blockquote>
+
+                <p>
+                    Menurutnya, perahu tersebut diperkirakan merupakan jenis kajang boges yang terbuat dari kayu merbau. Panjangnya diperkirakan mencapai sekitar sembilan meter.
+                </p>
+            </div>
+        </article>
+
+        <!-- INTERACTIVE KEY FINDINGS STRIP -->
+        <section class="bg-musi-dark text-musi-paper py-16 px-6 sm:px-10 border-y border-white/10">
+            <div class="max-w-5xl mx-auto">
+                <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
+                    <div class="p-6 rounded-xl bg-musi-deep border border-white/10 hover:border-musi-amber/60 transition-colors">
+                        <div class="text-3xl sm:text-4xl font-bold text-musi-gold mb-2">8–9 m</div>
+                        <p class="text-sm text-gray-300 leading-relaxed">Perkiraan panjang perahu kuno kayu tunggal tanpa sambungan.</p>
+                    </div>
+                    <div class="p-6 rounded-xl bg-musi-deep border border-white/10 hover:border-musi-amber/60 transition-colors">
+                        <div class="text-3xl sm:text-4xl font-bold text-musi-gold mb-2">20–35 m</div>
+                        <p class="text-sm text-gray-300 leading-relaxed">Kedalaman ekstrem penyelaman pencari harta karun di Sungai Musi.</p>
+                    </div>
+                    <div class="p-6 rounded-xl bg-musi-deep border border-white/10 hover:border-musi-amber/60 transition-colors">
+                        <div class="text-3xl sm:text-4xl font-bold text-musi-gold mb-2">Rp 15–20 jt</div>
+                        <p class="text-sm text-gray-300 leading-relaxed">Taksiran nilai perahu kuno menurut pihak Museum Balaputera Dewa.</p>
+                    </div>
+                    <div class="p-6 rounded-xl bg-musi-deep border border-white/10 hover:border-musi-amber/60 transition-colors">
+                        <div class="text-3xl sm:text-4xl font-bold text-musi-gold mb-2">ODCB</div>
+                        <p class="text-sm text-gray-300 leading-relaxed">Status awal penetapan sebagai Objek Diduga Cagar Budaya.</p>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- SECTION: PROSES EVAKUASI -->
+        <article class="px-6 sm:px-10 py-20 sm:py-24">
+            <div class="editorial-col space-y-6 text-musi-ink">
+                <h2 class="font-serif text-3xl sm:text-4xl font-semibold text-musi-dark leading-tight mb-6">
+                    Proses Evakuasi Rumit dan Dibantu Puluhan Orang
+                </h2>
+                <p>
+                    Proses evakuasi penemuan perahu kuno dari dasar sungai menuju daratan berlangsung cukup rumit dan membutuhkan keterlibatan puluhan warga setempat. Perahu terlebih dahulu diikat ke armada <em>speedboat</em> milik penemu untuk ditarik menyusuri perairan menuju kawasan 11 Ulu, Palembang.
+                </p>
+                <p>
+                    Seorang warga 11 Ulu bernama Ida menuturkan bahwa bobot perahu yang sangat berat membuat warga harus menunggu hingga sore hari untuk dapat menaikkannya ke tepian. Warga memanfaatkan alas ban bekas serta tumpuan bambu guna menjaga fisik perahu agar tidak mengalami kerusakan selama proses pengangkatan.
+                </p>
+
+                <blockquote class="my-10 pl-6 border-l-4 border-musi-mud py-1">
+                    <p class="font-serif italic text-xl text-musi-dark leading-relaxed">
+                        "Prosesnya lumayan susah karena takut rusak juga kan. Bawahnya dikasih ban, ditumpu pakai bambu. Itu aja bambunya banyak yang patah karena saking beratnya."
+                    </p>
+                    <footer class="mt-2 text-sm text-musi-muted font-medium">
+                        — Ida, warga 11 Ulu, Rabu (9/12/2026)
+                    </footer>
+                </blockquote>
+
+                <p>
+                    Dari pengamatannya, perahu kuno tersebut memiliki ukuran cukup besar. Ida memperkirakan lebar perahu mencapai satu meter, sedangkan panjangnya sekitar delapan meter.
+                </p>
+                <p>
+                    "Kalau lebarnya itu sekitar satu meter, panjangnya delapan meter-an ada," katanya.
+                </p>
+
+                <!-- Foto Dokumentasi 2: Struktur Tebing dari Seberang Sungai -->
+                <figure class="editorial-figure">
+                    <div class="editorial-media-frame">
+                        <img src="WhatsApp Image 2026-12-15 at 15.19.01 (1).jpeg" alt="Penampakan formasi tebing dan bagian yang menyerupai pahatan di tepi sungai" class="w-full h-auto object-cover" onclick="openLightbox(this.src, this.alt)">
+                    </div>
+                    <figcaption class="mt-3 text-sm text-musi-muted leading-relaxed">
+                        Penampakan formasi tebing di tepi sungai yang terbuka akibat longsoran tanah, menyingkap lapisan batuan keras di atas permukaan air.
+                    </figcaption>
+                </figure>
+
+                <p>
+                    Di samping struktur utama badan perahu, Ida mengaku sempat melihat keberadaan benda pendukung menyerupai dayung berujung lancip serta kayu pembatas di dalam perahu. Namun, keberadaan benda menyerupai dayung tersebut kini belum diketahui.
+                </p>
+                <p>
+                    "Kemarin itu awalnya ada kayak dayungnya gitu, ujungnya lancip-lancip. Tapi enggak tahu diambil orang apa gimana," ungkapnya.
+                </p>
+                <p>
+                    Warga lainnya yakni Wak Iyok (72), mengaku sempat mengira perahu tersebut berbahan besi karena warna kayunya yang hitam pekat. Ia juga mengagumi tingkat keutuhan dan kedap air dari perahu kuno tersebut saat terpapar hujan.
+                </p>
+
+                <blockquote class="my-10 pl-6 border-l-4 border-musi-amber py-1">
+                    <p class="font-serif italic text-xl text-musi-dark leading-relaxed">
+                        "Awalnya saya pikir besi sebelum dibawa ke darat, ternyata kayu warnanya hitam pekat. Sepertinya dari satu kayu dikeruk tengahnya, karena kelihatan tidak ada sambung-sambungannya."
+                    </p>
+                    <p class="font-serif italic text-xl text-musi-dark leading-relaxed mt-3">
+                        "Kemarin (Selasa) pas habis ditemukan itu kan malamnya hujan, jadi airnya menggenang di dalam perahu itu, tidak ada bocornya sama sekali. Mungkin umurnya sudah ratusan tahun itu, kayunya sudah keras sekali."
+                    </p>
+                    <footer class="mt-2 text-sm text-musi-muted font-medium">
+                        — Wak Iyok (72), warga setempat
+                    </footer>
+                </blockquote>
+
+                <p>
+                    Pada sisi-sisi perahu, terdapat struktur berupa gantungan atau cantelan serta lubang-lubang kecil yang diduga berfungsi sebagai tempat penahan dayung, pengikat tali, atau dudukan penutup peneduh (kajang). Saat ini, perahu telah diamankan warga di kawasan 13 Ulu, Palembang.
+                </p>
+                <p>
+                    Selain itu, Wak Iyok menyebut saat melihat perahu tersebut, terdapat dayung dan kayu pembatas di bagian dalamnya. Dayung tersebut juga tampak terbuat dari kayu dengan kondisi yang masih bagus.
+                </p>
+                <p>
+                    "Perahunya benar-benar sederhana sekali, beda dengan perahu-perahu zaman sekarang ini. Saya lihat itu kemarin masih ada dayung sama kayu tengahnya," ujarnya.
+                </p>
+            </div>
+        </article>
+
+        <!-- SCROLLYTELLING KHUSUS PETA & CITRA SATELIT (NO API KEY REQUIRED) -->
+        <section class="scrolly-wrapper bg-musi-dark text-white" id="peta-investigasi">
+            <!-- Sticky Leaflet Map -->
+            <div class="map-sticky-container">
+                <div id="musi-map"></div>
+                
+                <!-- Map Controls Overlay -->
+                <div class="absolute top-5 right-5 z-[400] flex flex-col sm:flex-row gap-2">
+                    <button id="btn-satellite" onclick="switchLayer('satellite')" class="px-4 py-2 text-xs font-semibold rounded-lg bg-musi-amber text-musi-dark shadow-lg transition-all cursor-pointer">
+                        Citra Satelit
+                    </button>
+                    <button id="btn-osm" onclick="switchLayer('osm')" class="px-4 py-2 text-xs font-semibold rounded-lg bg-musi-dark/80 text-white border border-white/25 hover:bg-musi-slate shadow-lg transition-all cursor-pointer">
+                        Peta Dasar
+                    </button>
+                </div>
+            </div>
+
+            <!-- Scrollytelling Narrative Cards -->
+            <div class="scrolly-steps max-w-5xl mx-auto px-4 sm:px-8 -mt-[100vh]">
+                <!-- Step 1: Pulau Kemaro -->
+                <div class="scrolly-step is-active" data-step="0" data-lat="-2.9788" data-lng="104.8211" data-zoom="15">
+                    <div class="step-card max-w-md p-6 sm:p-7 rounded-2xl shadow-2xl">
+                        <h3 class="font-serif text-xl sm:text-2xl font-semibold text-musi-gold mb-3">
+                            Titik Penemuan: Perairan Pulau Kemaro
+                        </h3>
+                        <p class="text-sm sm:text-base text-gray-200 leading-relaxed">
+                            Selasa sore (1/12/2026), saat air Sungai Musi surut, penyelam lokal menemukan struktur mencurigakan terbenam di antara endapan pasir di dasar perairan sekitar Pulau Kemaro.
+                        </p>
+                    </div>
+                </div>
+
+                <!-- Step 2: 11 Ulu -->
+                <div class="scrolly-step" data-step="1" data-lat="-2.9936" data-lng="104.7775" data-zoom="15">
+                    <div class="step-card max-w-md p-6 sm:p-7 rounded-2xl shadow-2xl">
+                        <h3 class="font-serif text-xl sm:text-2xl font-semibold text-musi-gold mb-3">
+                            Evakuasi Berat ke Tepian 11 Ulu
+                        </h3>
+                        <p class="text-sm sm:text-base text-gray-200 leading-relaxed">
+                            Perahu diikat ke <em>speedboat</em> lalu ditarik menyusuri Sungai Musi menuju kawasan 11 Ulu. Puluhan warga bergotong royong mengangkat badan perahu memakai alas ban bekas dan tumpuan bambu hingga sebagian bambu patah.
+                        </p>
+                    </div>
+                </div>
+
+                <!-- Step 3: 13 Ulu -->
+                <div class="scrolly-step" data-step="2" data-lat="-2.9912" data-lng="104.7824" data-zoom="16">
+                    <div class="step-card max-w-md p-6 sm:p-7 rounded-2xl shadow-2xl">
+                        <h3 class="font-serif text-xl sm:text-2xl font-semibold text-musi-gold mb-3">
+                            Pengamanan Sementara di 13 Ulu
+                        </h3>
+                        <p class="text-sm sm:text-base text-gray-200 leading-relaxed">
+                            Saat ini, perahu kuno berwarna hitam pekat yang diduga berbahan kayu merbau tanpa sambungan tersebut diamankan warga di kawasan 13 Ulu, Palembang.
+                        </p>
+                    </div>
+                </div>
+
+                <!-- Step 4: Museum Balaputera Dewa -->
+                <div class="scrolly-step" data-step="3" data-lat="-2.9502" data-lng="104.7318" data-zoom="15">
+                    <div class="step-card max-w-md p-6 sm:p-7 rounded-2xl shadow-2xl">
+                        <h3 class="font-serif text-xl sm:text-2xl font-semibold text-musi-gold mb-3">
+                            Muara Edukasi: Museum Balaputera Dewa
+                        </h3>
+                        <p class="text-sm sm:text-base text-gray-200 leading-relaxed">
+                            Berbagai artefak hasil serahan warga dari dasar Sungai Musi—mulai dari keramik Dinasti Tang dan Song hingga arca—dipamerkan di Museum Negeri Sumatera Selatan ini sebagai bukti peradaban maritim.
+                        </p>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- SECTION: MENGUJI JEJAK KESULTANAN & DINASTI MING -->
+        <article class="px-6 sm:px-10 py-20 sm:py-28">
+            <div class="editorial-col space-y-6 text-musi-ink">
+                <h2 class="font-serif text-3xl sm:text-4xl font-semibold text-musi-dark leading-tight mb-6">
+                    Menguji Jejak Kesultanan Palembang dan Dinasti Ming
+                </h2>
+                <p>
+                    Penjelajah sejarah Palembang Mang Dayat menilai bahwa konstruksi dan bentuk perahu kuno tersebut memiliki kemiripan dengan perahu pancalang atau kajang yang digunakan sebagai sarana transportasi lokal pada masa Kesultanan Palembang abad ke-17 atau ke-18. Meski demikian, ia tidak menutup kemungkinan perahu berasal dari era yang lebih tua seperti zaman Kerajaan Sriwijaya.
+                </p>
+
+                <blockquote class="my-10 pl-6 border-l-4 border-musi-amber py-1">
+                    <p class="font-serif italic text-xl text-musi-dark leading-relaxed">
+                        "Jadi, bisa jadi itu adalah transportasi lokal yang ada di Palembang. Tinggal masanya tadi. Bentuknya kemungkinan kajang karena ada sisi-sisi gantungan-gantungan dan cantelannya di bagian-bagian sisi itu tadi."
+                    </p>
+                    <p class="font-serif italic text-xl text-musi-dark leading-relaxed mt-3">
+                        "Sejauh ini kita masih butuh uji karbon untuk mengetahui usia dari kayu tersebut karena kita belum bisa memastikan itu memang pasti dari Ming sebelum kita mengetahui hasil dari uji karbon itu."
+                    </p>
+                    <footer class="mt-2 text-sm text-musi-muted font-medium">
+                        — Mang Dayat, penjelajah sejarah Palembang
+                    </footer>
+                </blockquote>
+
+                <p>
+                    Mengenai narasi yang sempat beredar di masyarakat yang mengaitkan temuan ini dengan peninggalan Dinasti Ming, Mang Dayat menegaskan bahwa klaim tersebut belum dapat dipastikan tanpa penelitian ilmiah. Ia menyatakan perlunya pengujian laboratorium melalui metode uji karbon (<em>carbon dating</em>) pada sampel kayu perahu.
+                </p>
+                <p>
+                    "Untuk penemuan perahu itu Mang Dayat pertama mengapresiasi ya untuk masyarakat sudah menemukan perahu itu, dan juga itu menjadi jejak sejarah dari Palembang bahwa Palembang memang lintasan sejarah penting. Apalagi sempat ada dinarasikan itu peninggalan dari Dinasti Ming," ujarnya.
+                </p>
+                <p>
+                    "Sejauh ini kita masih butuh uji karbon untuk mengetahui usia dari kayu tersebut karena kita belum bisa memastikan itu memang pasti dari Ming sebelum kita mengetahui hasil dari uji karbon itu," tegasnya.
+                </p>
+
+                <!-- Foto Dokumentasi 3: Detail Dekat Formasi Tebing & Dinding Batu -->
+                <figure class="editorial-figure">
+                    <div class="editorial-media-frame">
+                        <img src="WhatsApp Image 2026-12-15 at 15.19.01.jpeg" alt="Tampilan jarak dekat lapisan dinding tebing batu di tepi sungai" class="w-full h-auto object-cover" onclick="openLightbox(this.src, this.alt)">
+                    </div>
+                    <figcaption class="mt-3 text-sm text-musi-muted leading-relaxed">
+                        Tampilan jarak dekat permukaan dinding tebing batu di tepi sungai yang menjadi objek pengamatan sejarah sebelum dilakukan pengujian ilmiah.
+                    </figcaption>
+                </figure>
+
+                <p>
+                    Ia menyebutkan abad ke-17 atau ke-18 sebagai periode perkiraan awal yang perlu diteliti. Setelah usia kayu dapat dipastikan melalui uji laboratorium, para peneliti baru dapat melakukan studi komparatif dengan artefak-artefak lain yang berasal dari era yang sama.
+                </p>
+                <p>
+                    "Cuma belum bisa dipastikan dari masa abad ke 17 ataupun 18. Kalau kita sudah dapat usia dari kayu, baru kita bisa meneliti lebih lanjut artefak-artefak yang sezaman pada masa usia kayu itu," ujarnya.
+                </p>
+                <p>
+                    Hingga saat ini, proses pemeriksaan dan rencana penetapan lokasi penempatan perahu kuno tersebut membutuhkan penanganan berjenjang dari instansi berwenang. Tahapan penanganan idealnya melibatkan koordinasi lintas tingkat, mulai dari Pemerintah Kota Palembang, Pemerintah Provinsi Sumatera Selatan, hingga Balai Pelestarian Kebudayaan (BPK) Wilayah VI.
+                </p>
+            </div>
+        </article>
+
+        <!-- INTERACTIVE BAR CHART: KRONOLOGI & PERBANDINGAN DATA TEMUAN -->
+        <section class="bg-white py-20 px-6 sm:px-10 border-y border-gray-200">
+            <div class="max-w-4xl mx-auto">
+                <div class="mb-10">
+                    <h2 class="font-serif text-2xl sm:text-3xl font-semibold text-musi-dark mb-3">
+                        Perbandingan Skala Nilai Ekonomi dan Rentang Sejarah
+                    </h2>
+                    <p class="text-sm sm:text-base text-musi-muted">
+                        Pilih kategori data di bawah ini untuk membandingkan estimasi nilai artefak dari dasar Sungai Musi maupun rentang dinasti dari koleksi keramik yang telah tersimpan di Museum Balaputera Dewa.
+                    </p>
+                </div>
+
+                <!-- Interactive Filter Tabs -->
+                <div class="flex flex-wrap gap-3 mb-8" role="tablist">
+                    <button id="tab-ekonomi" onclick="renderChart('ekonomi')" class="px-5 py-2.5 rounded-lg text-sm font-semibold bg-musi-dark text-white shadow transition-all cursor-pointer">
+                        Estimasi Nilai & Pendapatan (Rupiah)
+                    </button>
+                    <button id="tab-kronologi" onclick="renderChart('kronologi')" class="px-5 py-2.5 rounded-lg text-sm font-semibold bg-gray-100 text-musi-ink hover:bg-gray-200 transition-all cursor-pointer">
+                        Rentang Tahun Artefak & Dinasti (Masehi)
+                    </button>
+                </div>
+
+                <!-- Bar Chart Container -->
+                <div id="interactive-bar-chart" class="space-y-6 bg-musi-paper p-6 sm:p-8 rounded-2xl border border-gray-200 shadow-inner">
+                    <!-- Populated via JavaScript -->
+                </div>
+            </div>
+        </section>
+
+        <!-- SECTION: PROSEDUR CAGAR BUDAYA -->
+        <article class="px-6 sm:px-10 py-20 sm:py-24">
+            <div class="editorial-col space-y-6 text-musi-ink">
+                <h2 class="font-serif text-3xl sm:text-4xl font-semibold text-musi-dark leading-tight mb-6">
+                    Prosedur Cagar Budaya dan Penanganan Pemerintah
+                </h2>
+                <p>
+                    Menanggapi penemuan artefak tersebut, Kepala Dinas Kebudayaan dan Pariwisata (Disbudpar) Sumatera Selatan Rudi Irawan mengonfirmasi bahwa pihak pemerintah telah berkoordinasi dengan BPK Wilayah VI, Tim Ahli Cagar Budaya (TACB), dan Polisi Khusus (Polsus) guna menetapkan status awal objek sebagai Objek Diduga Cagar Budaya (ODCB).
+                </p>
+                <p>
+                    Tahapan awal penanganan meliputi pendataan menyeluruh, pembuatan deskripsi objek, dokumentasi foto, pencatatan koordinat lokasi penemuan, hingga pemberian perlindungan sementara untuk mencegah kerusakan fisik. Rudi juga menjelaskan mengenai regulasi kepemilikan dan opsi kompensasi bagi pihak penemu sesuai peraturan yang berlaku.
+                </p>
+
+                <!-- Foto Dokumentasi 4: Peninjauan Lapangan oleh Tim dan Warga -->
+                <figure class="editorial-figure">
+                    <div class="editorial-media-frame">
+                        <img src="WhatsApp Image 2026-12-19 at 12.37.32.jpeg" alt="Tim dan warga meninjau langsung lokasi tebing di tepi sungai" class="w-full h-auto object-cover" onclick="openLightbox(this.src, this.alt)">
+                    </div>
+                    <figcaption class="mt-3 text-sm text-musi-muted leading-relaxed">
+                        Sejumlah petugas dan warga meninjau langsung dinding tebing sungai dari jarak dekat untuk keperluan pendataan dan pengamatan awal lapangan.
+                    </figcaption>
+                </figure>
+
+                <blockquote class="my-10 pl-6 border-l-4 border-musi-mud py-1">
+                    <p class="font-serif italic text-xl text-musi-dark leading-relaxed">
+                        "Saya sudah berkoordinasi dan mencoba menginformasikan kepada teman-teman Polisi Khusus (Polsus) di kantor terkait temuan yang diduga sebagai Objek Diduga Cagar Budaya (ODCB) ini."
+                    </p>
+                    <p class="font-serif italic text-xl text-musi-dark leading-relaxed mt-3">
+                        "Untuk hak kepemilikan, pada prinsipnya tetap berada pada penemu. Namun, apabila penemu secara sukarela ingin menghibahkan kepada pemerintah, misalnya untuk disimpan dan dirawat di museum, tentu akan lebih baik."
+                    </p>
+                    <footer class="mt-2 text-sm text-musi-muted font-medium">
+                        — Rudi Irawan, Kepala Disbudpar Sumatera Selatan
+                    </footer>
+                </blockquote>
+            </div>
+        </article>
+
+        <!-- SECTION: PERTARUHAN NYAWA & KODE TARIKAN SELANG -->
+        <article class="px-6 sm:px-10 py-20 sm:py-24 bg-musi-dark text-musi-paper">
+            <div class="editorial-col space-y-6">
+                <h2 class="font-serif text-3xl sm:text-4xl font-semibold text-white leading-tight mb-6">
+                    Pertaruhan Nyawa Cari Harta Karun Tersembunyi
+                </h2>
+                <p class="text-gray-200">
+                    Penemuan perahu kuno di perairan Sungai Musi, Palembang, Sumatera Selatan, bukanlah barang yang pertama. Benda-benda diduga peninggalan zaman dahulu juga banyak ditemukan di lokasi tersebut seperti emas, mangkok, hingga koin kuno.
+                </p>
+                <p class="text-gray-200">
+                    Untuk mendapatkan benda-benda tersebut, para pemburu harta karun harus mempertaruhkan nyawa. Mereka menyelam hingga kedalaman 20–35 meter dengan kondisi gelap dan jarak pandang terbatas. Bahkan, untuk menemukan barang yang dicari, penyelam hanya mengandalkan rabaan tangan.
+                </p>
+
+                <!-- Video Dokumentasi Lapangan: Derasnya Arus dan Kondisi Tebing Sungai -->
+                <figure class="editorial-figure">
+                    <div class="editorial-media-frame border-white/15">
+                        <video controls playsinline preload="metadata" class="w-full h-auto max-h-[540px] bg-black" poster="WhatsApp Image 2026-12-15 at 15.19.01 (1).jpeg">
+                            <source src="WhatsApp Video 2026-12-15 at 15.19.01.mp4" type="video/mp4">
+                            Peramban Anda tidak mendukung pemutaran video HTML5.
+                        </video>
+                    </div>
+                    <figcaption class="mt-3 text-sm text-gray-400 leading-relaxed">
+                        Rekaman video kondisi aliran air yang deras dan tebing batuan di sekitar lokasi penemuan.
+                    </figcaption>
+                </figure>
+
+                <p class="text-gray-200">
+                    Salah satu pencari harta karun di Sungai Musi adalah Ramadon alias Madon. Bersama rekan-rekan, ayah dan saudaranya, Madon menggunakan perahu yang dilengkapi mesin kompresor untuk menyuplai udara bagi penyelam.
+                </p>
+                <p class="text-gray-200">
+                    Apabila beruntung, mereka bisa mendapatkan emas yang kemudian dijual berdasarkan berat per gram. Sementara barang berharga lainnya seperti keramik dan koin kuno dapat dijual dengan harga sekitar Rp 300 ribu hingga Rp 400 ribu.
+                </p>
+                <blockquote class="my-8 pl-6 border-l-4 border-musi-gold py-1">
+                    <p class="font-serif italic text-xl text-white leading-relaxed">
+                        "Kalau sedang beruntung sehari bisa mendapatkan uang Rp 1 juta. Tapi kalau tidak beruntung kadang tidak dapat apa-apa."
+                    </p>
+                    <footer class="mt-2 text-sm text-gray-400">
+                        — Ramadon alias Madon, Rabu (9/12/2026)
+                    </footer>
+                </blockquote>
+
+                <h3 class="font-serif text-2xl sm:text-3xl font-semibold text-musi-gold pt-8 mb-4">
+                    Pembagian Tugas dan Kode Tarikan Selang
+                </h3>
+                <p class="text-gray-200">
+                    Aktivitas perburuan harta karun dilakukan secara beregu menggunakan armada perahu yang berisi dua hingga delapan orang. Setiap anggota tim memiliki pembagian peran yang sangat ketat. Dalam regu berisi delapan orang, tiga orang bertugas menyelam ke dasar sungai, sedangkan lima anggota kru lainnya berada di atas perahu untuk mengoperasikan mesin kompresor, memegang selang penyedot pasir, serta mengayak material dari dasar sungai.
+                </p>
+                <p class="text-gray-200">
+                    Satu-satunya tumpuan hidup penyelam di dasar sungai yang gelap gulita adalah pasokan udara dari mesin kompresor di atas perahu. Karena penglihatan tidak berfungsi, komunikasi antara penyelam di dasar sungai dan kru perahu dilakukan menggunakan sistem kode tarikan selang pasokan udara.
+                </p>
+
+                <!-- INTERACTIVE HOSE SIGNAL SIMULATOR -->
+                <div class="my-12 p-6 sm:p-8 rounded-2xl bg-musi-deep border border-musi-amber/40 shadow-2xl">
+                    <h4 class="font-serif text-xl font-semibold text-white mb-2">
+                        Simulasi Kode Tarikan Selang Udara
+                    </h4>
+                    <p class="text-sm text-gray-400 mb-6">
+                        Klik salah satu kode di bawah untuk melihat bagaimana penyelam berkomunikasi dengan kru kompresor di atas perahu.
+                    </p>
+                    
+                    <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 mb-6">
+                        <button onclick="triggerSignal(1)" class="p-4 rounded-xl bg-musi-slate hover:bg-musi-amber hover:text-musi-dark text-left transition-all cursor-pointer border border-white/10">
+                            <div class="font-bold text-lg">1× Tarikan</div>
+                            <div class="text-xs opacity-80 mt-1">Perbesar pasokan udara</div>
+                        </button>
+                        <button onclick="triggerSignal(2)" class="p-4 rounded-xl bg-musi-slate hover:bg-musi-amber hover:text-musi-dark text-left transition-all cursor-pointer border border-white/10">
+                            <div class="font-bold text-lg">2× Tarikan</div>
+                            <div class="text-xs opacity-80 mt-1">Kecilkan pasokan udara</div>
+                        </button>
+                        <button onclick="triggerSignal(3)" class="p-4 rounded-xl bg-musi-slate hover:bg-musi-amber hover:text-musi-dark text-left transition-all cursor-pointer border border-white/10">
+                            <div class="font-bold text-lg">3× Tarikan</div>
+                            <div class="text-xs opacity-80 mt-1">Minta ditarik ke atas</div>
+                        </button>
+                    </div>
+
+                    <div id="signal-display" class="flex items-center gap-4 p-4 rounded-xl bg-black/40 border border-white/10">
+                        <div class="relative flex items-center justify-center w-12 h-12 shrink-0">
+                            <div id="signal-ring" class="absolute inset-0 rounded-full bg-musi-amber/40 sonar-ring"></div>
+                            <div id="signal-dot" class="w-4 h-4 rounded-full bg-musi-gold"></div>
+                        </div>
+                        <p id="signal-text" class="text-sm sm:text-base text-gray-200 font-medium">
+                            Pilih kode tarikan untuk melihat respons kru kompresor di permukaan.
+                        </p>
+                    </div>
+                </div>
+
+                <p class="text-gray-200">
+                    "Kru yang bertugas di mesin kompresor sangat penting karena nyawa penyelam tergantung pada kru ini. Jadi, kru ini harus fokus selama penyelam berada di bawah," jelasnya.
+                </p>
+                <p class="text-gray-200">
+                    "Saat berada di dasar Sungai Musi, saya hanya bisa meraba dan menggunakan perasaan untuk meraih barang-barang yang menurut kita menarik," ujarnya.
+                </p>
+                <p class="text-gray-200">
+                    Hal senada diungkapkan pencari harta karun lainnya yakni, Charly (37) yang menjelaskan gambaran situasi di bawah air.
+                </p>
+                <p class="text-gray-200">
+                    "Iya bawa pipa atau selang besar untuk nyedot di dasar sungai. Kalau rezeki kadang dapat barang berharga tapi kadang-kadang tidak dapat apa-apa," kata Charly.
+                </p>
+                <p class="text-gray-200">
+                    "Pas menyelam menggunakan penutup muka yang tersambung dengan kompresor di atas kapal yang digunakan untuk bernapas. Kondisi di bawah sangat gelap bahkan tidak kelihatan apa-apa jadi mengandalkan insting saja," terangnya.
+                </p>
+            </div>
+        </article>
+
+        <!-- SECTION: MUSEUM & KENDALA ANGGARAN -->
+        <article class="px-6 sm:px-10 py-20 sm:py-28">
+            <div class="editorial-col space-y-6 text-musi-ink">
+                <h2 class="font-serif text-3xl sm:text-4xl font-semibold text-musi-dark leading-tight mb-6">
+                    Barang Penemuan Dipajang di Museum
+                </h2>
+                <p>
+                    Sejumlah benda bersejarah yang dipajang di Museum Balaputera Dewa untuk dipamerkan kepada masyarakat merupakan hasil serahan warga dari penemuan di dasar Sungai Musi. Adapun benda-benda bersejarah yang dipajang di museum salah satunya yakni keramik. Sejumlah keramik yang berada di museum terdeteksi berasal dari berbagai dinasti dari Tiongkok. Contohnya, Dinasti Tang (618–907 Masehi) dan Dinasti Song (960–1279 Masehi).
+                </p>
+                <blockquote class="my-10 pl-6 border-l-4 border-musi-amber py-1">
+                    <p class="font-serif italic text-xl text-musi-dark leading-relaxed">
+                        "Temuan artefak dari dasar Sungai Musi, seperti keramik kuno, arca, senjata, perhiasan, dan sebagainya, cukup banyak di museum. Temuan-temuan itu merupakan bukti fisik penting yang memperkuat narasi sejarah kemaritiman Sriwijaya hingga Kesultanan Palembang dalam tata pamer museum."
+                    </p>
+                    <footer class="mt-2 text-sm text-musi-muted font-medium">
+                        — Anang Purnomo Kurniawan, Kepala UPTD Museum Negeri Sumatera Selatan (Museum Balaputera Dewa)
+                    </footer>
+                </blockquote>
+
+                <p>
+                    Kata dia, artefak yang ditemukan masyarakat di dasar Sungai Musi bukan sekadar barang kuno bernilai ekonomi. Keberadaan benda-benda tersebut merupakan bukti fisik utama yang menggambarkan dinamika sosial, budaya, dan aktivitas perdagangan masa lampau di Sumatera Selatan.
+                </p>
+                <p>
+                    Menurutnya, aktivitas pencarian benda bersejarah di Sungai Musi yang masyarakat lakukan memiliki nilai penting dalam memperkuat narasi sejarah Sumatera Selatan, khususnya mengenai perjalanan peradaban maritim.
+                </p>
+                <p>
+                    "Diharapkan konteks arkeologis temuan itu dapat diteliti sehingga museum terus mendorong masyarakat menyerahkan temuan tersebut untuk dikonservasi, diautentikasi, dan dijadikan bagian dari koleksi edukasi publik," ungkapnya.
+                </p>
+
+                <h3 class="font-serif text-2xl sm:text-3xl font-semibold text-musi-dark pt-8 mb-4">
+                    Terkendala Anggaran
+                </h3>
+                <p>
+                    Dia berharap temuan dari dasar Sungai Musi tidak berpindah tangan atau disimpan secara pribadi, bahkan dijual di pasar gelap. Penanganan yang tepat diperlukan agar informasi sejarah yang terkandung di dalamnya tidak hilang.
+                </p>
+                <p>
+                    "Namun, kita terkendala anggaran. Kita tak memiliki anggaran, meski beberapa masyarakat hanya meminta uang operasional untuk temuan benda bersejarah yang didapatkan dari Sungai Musi," katanya.
+                </p>
+                <p>
+                    Dia memisalkan perahu kuno yang ditemukan belum lama ini, nilainya ditaksir sebesar Rp 15 juta–Rp 20 juta. Nilai itu dinilainya memadai dengan kondisi benda untuk mendapatkan informasi sejarah.
+                </p>
+                <p>
+                    "Kita juga tidak mungkin menggunakan uang pribadi jika nilainya sebesar itu. Sebenarnya di kementerian terkait kalau tidak salah pernah menganggarkan untuk penggantian biaya temuan benda bersejarah, namun saat ini sudah tidak ada," ungkapnya.
+                </p>
+                <p>
+                    "Kita tentu berharap adanya pos anggaran, meski hanya untuk pengganti biaya operasional warga yang menemukan benda-benda bersejarah itu. Kondisi ini pernah kita sampaikan dalam berbagai seminar, namun memang secara aturan saat ini tidak ada juknisnya," sambungnya.
+                </p>
+                <p>
+                    Pihaknya hanya berharap masyarakat yang memiliki benda bersejarah bersedia menghibahkan barangnya untuk museum dan dipamerkan kepada pengunjung.
+                </p>
+                <p>
+                    "Meski ada yang memilih untuk menjualnya ke pasar gelap, kita tetap berharap masyarakat untuk menghibahkannya kepada pemerintah dan ditampilkan di museum," harapnya.
+                </p>
+            </div>
+        </article>
+
+        <!-- SUSUNAN REDAKSI (Sesuai Gambar Lampiran) -->
+        <section class="bg-[#eee8db] py-16 sm:py-20 px-6 sm:px-10 border-t border-black/5">
+            <div class="max-w-3xl mx-auto text-center">
+                <div class="font-sans font-extrabold text-2xl sm:text-3xl tracking-tight text-musi-dark mb-7">
+                    detikSumbagsel
+                </div>
+                <div class="bg-white rounded-3xl px-6 sm:px-12 py-10 sm:py-12 shadow-sm border border-black/5">
+                    <div class="text-xs font-bold tracking-[0.26em] text-[#a36a00] uppercase mb-5">
+                        REDAKSI
+                    </div>
+                    <h3 class="font-sans font-bold text-xl sm:text-2xl text-musi-dark">
+                        Baringin Parlindungan Lumban Gaol
+                    </h3>
+                    <p class="text-sm text-musi-muted mt-1 mb-6">
+                        Kepala Redaksi
+                    </p>
+                    <p class="text-sm sm:text-base text-musi-ink leading-relaxed max-w-xl mx-auto">
+                        Dwi Apriani, Candra Setia Budi, A Reiza Pahlevi, Welly, Irawan, Melati Putri Ariska
+                    </p>
+                </div>
+            </div>
+        </section>
+    </main>
+
+    <!-- FOOTER -->
+    <footer class="bg-musi-dark text-gray-400 py-14 px-6 text-center border-t border-white/10">
+        <div class="max-w-3xl mx-auto space-y-3 text-sm">
+            <p class="text-white font-serif text-lg">Harta Karun Tersembunyi di Sungai Musi</p>
+            <p>Laporan investigasi interaktif berbasis temuan lapangan dan wawancara narasumber di Palembang, Sumatera Selatan.</p>
+            <p class="text-xs text-gray-500 pt-2">Peta citra satelit bersumber dari Esri World Imagery &amp; OpenStreetMap melalui Leaflet.js.</p>
+        </div>
+    </footer>
+
+    <!-- Lightbox Modal for Enlarged Photo View -->
+    <div id="lightbox-modal" class="fixed inset-0 z-[9999] hidden bg-black/90 flex items-center justify-center p-4 sm:p-8" onclick="closeLightbox()">
+        <button type="button" onclick="closeLightbox()" class="absolute top-5 right-6 text-white/80 hover:text-white text-3xl font-light cursor-pointer" aria-label="Tutup pratinjau">&times;</button>
+        <div class="max-w-4xl w-full text-center" onclick="event.stopPropagation()">
+            <img id="lightbox-img" src="" alt="" class="max-h-[80vh] mx-auto rounded-lg shadow-2xl border border-white/15">
+            <p id="lightbox-caption" class="mt-4 text-sm text-gray-300"></p>
+        </div>
+    </div>
+
+    <!-- JAVASCRIPT: MAP SCROLLYTELLING, CHARTS, PROGRESS BAR & INTERACTIVITY -->
+    <script>
+        // 1. Reading Progress Bar
+        window.addEventListener('scroll', () => {
+            const scrollTop = window.scrollY;
+            const docHeight = document.documentElement.scrollHeight - window.innerHeight;
+            const progress = docHeight > 0 ? (scrollTop / docHeight) * 100 : 0;
+            document.getElementById('progress-bar').style.width = `${progress}%`;
+        });
+
+        // 2. Interactive Bar Chart Data & Renderer
+        const chartDatasets = {
+            ekonomi: [
+                {
+                    label: "Taksiran Maksimum Perahu Kuno",
+                    valueText: "Rp 20.000.000",
+                    percent: 100,
+                    color: "#d99b43",
+                    note: "Estimasi Museum Balaputera Dewa untuk biaya operasional & sejarah"
+                },
+                {
+                    label: "Taksiran Minimum Perahu Kuno",
+                    valueText: "Rp 15.000.000",
+                    percent: 75,
+                    color: "#eab363",
+                    note: "Estimasi bawah kondisi fisik perahu kayu tunggal"
+                },
+                {
+                    label: "Pendapatan Harian Penyelam (Beruntung)",
+                    valueText: "Rp 1.000.000",
+                    percent: 22,
+                    color: "#3b82f6",
+                    note: "Menurut penuturan Ramadon alias Madon saat beruntung"
+                },
+                {
+                    label: "Jual Keramik / Koin Kuno (Maks)",
+                    valueText: "Rp 400.000",
+                    percent: 12,
+                    color: "#64748b",
+                    note: "Kisaran harga jual di tangan pencari"
+                },
+                {
+                    label: "Jual Keramik / Koin Kuno (Min)",
+                    valueText: "Rp 300.000",
+                    percent: 9,
+                    color: "#94a3b8",
+                    note: "Harga dasar penjualan temuan lepas"
+                }
+            ],
+            kronologi: [
+                {
+                    label: "Dinasti Tang (Keramik di Museum)",
+                    valueText: "618 – 907 M",
+                    percent: 62,
+                    color: "#334155",
+                    note: "Koleksi keramik asal Tiongkok yang tersimpan di Museum Balaputera Dewa"
+                },
+                {
+                    label: "Dinasti Song (Keramik di Museum)",
+                    valueText: "960 – 1279 M",
+                    percent: 75,
+                    color: "#475569",
+                    note: "Bukti jaringan perdagangan maritim masa lampau di Sungai Musi"
+                },
+                {
+                    label: "Kesultanan Palembang (Perkiraan Awal Perahu)",
+                    valueText: "Abad ke-17 – ke-18",
+                    percent: 95,
+                    color: "#d99b43",
+                    note: "Perkiraan Mang Dayat; tetap memerlukan uji karbon (carbon dating)"
+                }
+            ]
+        };
+
+        function renderChart(type) {
+            const container = document.getElementById('interactive-bar-chart');
+            const tabEkonomi = document.getElementById('tab-ekonomi');
+            const tabKronologi = document.getElementById('tab-kronologi');
+
+            if (type === 'ekonomi') {
+                tabEkonomi.className = "px-5 py-2.5 rounded-lg text-sm font-semibold bg-musi-dark text-white shadow transition-all cursor-pointer";
+                tabKronologi.className = "px-5 py-2.5 rounded-lg text-sm font-semibold bg-gray-100 text-musi-ink hover:bg-gray-200 transition-all cursor-pointer";
+            } else {
+                tabKronologi.className = "px-5 py-2.5 rounded-lg text-sm font-semibold bg-musi-dark text-white shadow transition-all cursor-pointer";
+                tabEkonomi.className = "px-5 py-2.5 rounded-lg text-sm font-semibold bg-gray-100 text-musi-ink hover:bg-gray-200 transition-all cursor-pointer";
+            }
+
+            const data = chartDatasets[type];
+            container.innerHTML = data.map(item => `
+                <div class="bar-row group">
+                    <div class="flex justify-between items-baseline mb-1.5 gap-4">
+                        <span class="font-semibold text-sm sm:text-base text-musi-dark">${item.label}</span>
+                        <span class="font-bold text-sm text-musi-amber whitespace-nowrap">${item.valueText}</span>
+                    </div>
+                    <div class="w-full h-7 bg-gray-200 rounded-md overflow-hidden relative">
+                        <div class="bar-fill h-full rounded-md" style="width: 0%; background-color: ${item.color};" data-target="${item.percent}%"></div>
+                    </div>
+                    <p class="text-xs text-musi-muted mt-1.5 opacity-85 group-hover:opacity-100 transition-opacity">
+                        ${item.note}
+                    </p>
+                </div>
+            `).join('');
+
+            // Animate bars smoothly after injection
+            requestAnimationFrame(() => {
+                setTimeout(() => {
+                    document.querySelectorAll('.bar-fill').forEach(el => {
+                        el.style.width = el.getAttribute('data-target');
+                    });
+                }, 40);
+            });
+        }
+
+        // Initial chart render
+        renderChart('ekonomi');
+
+        // 3. Underwater Hose Signal Simulator
+        function triggerSignal(code) {
+            const textEl = document.getElementById('signal-text');
+            const dotEl = document.getElementById('signal-dot');
+            const ringEl = document.getElementById('signal-ring');
+            const display = document.getElementById('signal-display');
+
+            display.classList.remove('tug-active');
+            void display.offsetWidth; // trigger reflow
+            display.classList.add('tug-active');
+
+            if (code === 1) {
+                textEl.innerHTML = "<strong>1× Tarikan:</strong> Penyelam meminta kru kompresor di atas perahu <em>memperbesar</em> pasokan udara.";
+                dotEl.style.backgroundColor = "#38bdf8";
+                ringEl.style.backgroundColor = "rgba(56, 189, 248, 0.45)";
+            } else if (code === 2) {
+                textEl.innerHTML = "<strong>2× Tarikan:</strong> Penyelam meminta kru kompresor <em>mengecilkan</em> pasokan udara.";
+                dotEl.style.backgroundColor = "#facc15";
+                ringEl.style.backgroundColor = "rgba(250, 204, 21, 0.45)";
+            } else if (code === 3) {
+                textEl.innerHTML = "<strong>3× Tarikan:</strong> Sinyal darurat / selesai — penyelam meminta segera <em>ditarik ke atas</em> permukaan.";
+                dotEl.style.backgroundColor = "#f87171";
+                ringEl.style.backgroundColor = "rgba(248, 113, 113, 0.5)";
+            }
+        }
+
+        // 4. Leaflet Satellite Map & Scrollytelling
+        let map, satelliteLayer, osmLayer;
+        const locations = [
+            { lat: -2.9788, lng: 104.8211, title: "Pulau Kemaro", desc: "Lokasi penemuan perahu kuno di dasar Sungai Musi (1/12/2026)." },
+            { lat: -2.9936, lng: 104.7775, title: "Kawasan 11 Ulu", desc: "Lokasi pengangkatan perahu menggunakan ban bekas dan bambu." },
+            { lat: -2.9912, lng: 104.7824, title: "Kawasan 13 Ulu", desc: "Lokasi pengamanan sementara perahu kuno oleh warga." },
+            { lat: -2.9502, lng: 104.7318, title: "Museum Balaputera Dewa", desc: "Lokasi pameran artefak Sungai Musi (Dinasti Tang & Song)." }
+        ];
+
+        function initMap() {
+            if (typeof L === 'undefined') return;
+
+            map = L.map('musi-map', {
+                center: [-2.9788, 104.8211],
+                zoom: 14,
+                scrollWheelZoom: false,
+                zoomControl: true
+            });
+
+            // Open-source Esri World Imagery (No API Key required)
+            satelliteLayer = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', {
+                attribution: 'Tiles &copy; Esri',
+                maxZoom: 19
+            }).addTo(map);
+
+            // OpenStreetMap fallback / toggle
+            osmLayer = L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+                attribution: '&copy; OpenStreetMap contributors',
+                maxZoom: 19
+            });
+
+            // Add custom markers
+            locations.forEach(loc => {
+                const icon = L.divIcon({
+                    className: 'custom-pin',
+                    iconSize: [18, 18],
+                    iconAnchor: [9, 9]
+                });
+                L.marker([loc.lat, loc.lng], { icon })
+                    .addTo(map)
+                    .bindPopup(`<div class="p-1"><strong class="text-musi-gold block mb-1">${loc.title}</strong><span class="text-xs text-gray-200">${loc.desc}</span></div>`);
+            });
+
+            // Route line showing towing path from Pulau Kemaro to 11 Ulu & 13 Ulu
+            L.polyline([
+                [-2.9788, 104.8211],
+                [-2.9875, 104.8010],
+                [-2.9912, 104.7824],
+                [-2.9936, 104.7775]
+            ], {
+                color: '#eab363',
+                weight: 3,
+                dashArray: '8, 8',
+                opacity: 0.85
+            }).addTo(map);
+
+            setupScrollyObserver();
+        }
+
+        function switchLayer(mode) {
+            if (!map) return;
+            const btnSat = document.getElementById('btn-satellite');
+            const btnOsm = document.getElementById('btn-osm');
+
+            if (mode === 'satellite') {
+                map.removeLayer(osmLayer);
+                map.addLayer(satelliteLayer);
+                btnSat.className = "px-4 py-2 text-xs font-semibold rounded-lg bg-musi-amber text-musi-dark shadow-lg transition-all cursor-pointer";
+                btnOsm.className = "px-4 py-2 text-xs font-semibold rounded-lg bg-musi-dark/80 text-white border border-white/25 hover:bg-musi-slate shadow-lg transition-all cursor-pointer";
+            } else {
+                map.removeLayer(satelliteLayer);
+                map.addLayer(osmLayer);
+                btnOsm.className = "px-4 py-2 text-xs font-semibold rounded-lg bg-musi-amber text-musi-dark shadow-lg transition-all cursor-pointer";
+                btnSat.className = "px-4 py-2 text-xs font-semibold rounded-lg bg-musi-dark/80 text-white border border-white/25 hover:bg-musi-slate shadow-lg transition-all cursor-pointer";
+            }
+        }
+
+        function setupScrollyObserver() {
+            const steps = document.querySelectorAll('.scrolly-step');
+            const observer = new IntersectionObserver((entries) => {
+                entries.forEach(entry => {
+                    if (entry.isIntersecting) {
+                        steps.forEach(s => s.classList.remove('is-active'));
+                        entry.target.classList.add('is-active');
+
+                        const lat = parseFloat(entry.target.getAttribute('data-lat'));
+                        const lng = parseFloat(entry.target.getAttribute('data-lng'));
+                        const zoom = parseInt(entry.target.getAttribute('data-zoom'), 10);
+
+                        if (map && !isNaN(lat) && !isNaN(lng)) {
+                            map.flyTo([lat, lng], zoom, {
+                                duration: 1.4,
+                                easeLinearity: 0.25
+                            });
+                        }
+                    }
+                });
+            }, {
+                rootMargin: '-35% 0px -35% 0px',
+                threshold: 0.1
+            });
+
+            steps.forEach(step => observer.observe(step));
+        }
+
+        // 5. Lightbox Functions for Photos
+        function openLightbox(src, alt) {
+            const modal = document.getElementById('lightbox-modal');
+            const img = document.getElementById('lightbox-img');
+            const caption = document.getElementById('lightbox-caption');
+            img.src = src;
+            img.alt = alt;
+            caption.textContent = alt;
+            modal.classList.remove('hidden');
+            document.body.style.overflow = 'hidden';
+        }
+
+        function closeLightbox() {
+            const modal = document.getElementById('lightbox-modal');
+            modal.classList.add('hidden');
+            document.body.style.overflow = '';
+        }
+
+        window.addEventListener('keydown', (e) => {
+            if (e.key === 'Escape') closeLightbox();
+        });
+
+        window.addEventListener('load', initMap);
+    </script>
+</body>
+</html>
